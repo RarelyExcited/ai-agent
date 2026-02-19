@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from prompts import system_prompt
-from functions.call_function import available_functions
+from call_function import available_functions
 
 def main():
     parser = argparse.ArgumentParser(description="Chatbot")
@@ -27,7 +27,7 @@ def main():
         model="gemini-2.5-flash",
         contents=messages,
         config=types.GenerateContentConfig(
-            tools=[available_functions], system_instruction=system_prompt, temperature=0),
+            tools=[available_functions], system_instruction=system_prompt),
     )
     if response.usage_metadata == None:
         raise RuntimeError("No usage_metadata. API request likely failed.")
@@ -36,7 +36,12 @@ def main():
         print(f"User prompt: {args.user_prompt}")    
         print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
         print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
-    print(response.text)
+    #print(response.text)
+    #print(response)
+    
+    if len(response.function_calls) > 0 :
+        for function_call in response.function_calls:
+            print(f"Calling function: {function_call.name}({function_call.args})")
 
 if __name__ == "__main__":
     main()

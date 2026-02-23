@@ -3,6 +3,7 @@ from functions.get_files_info import *
 from functions.get_file_content import *
 from functions.write_file import *
 from functions.run_python_file import *
+from config import WORKING_DIR
 
 available_functions = types.Tool(
     function_declarations=[schema_get_files_info, schema_get_file_content, schema_write_file, schema_run_python_file],
@@ -36,7 +37,7 @@ def call_function(function_call, verbose=False):
     
     args = dict(function_call.args) if function_call.args else {}
 
-    args["working_directory"] = "./calculator"
+    args["working_directory"] = WORKING_DIR
 
     function_result = function_map[function_name](**args)
 

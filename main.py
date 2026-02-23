@@ -13,8 +13,6 @@ def main():
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
     args = parser.parse_args()
 
-    messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
-
     load_dotenv()
     api_key = os.environ.get("GEMINI_API_KEY")
 
@@ -22,7 +20,26 @@ def main():
         raise RuntimeError("Gemini API Key not found")
 
     client = genai.Client(api_key=api_key)
-    # response = client.models.generate_content(model="gemini-2.5-flash", contents=messages)
+    messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
+
+    if args.verbose:
+        print(f"User prompt: {args.user_prompt}\n") 
+
+    for _ in range(20):
+        try:
+            final_response = generate_content(client, messages, args.verbose)
+            if final_response:
+                print("Final response:")
+                print(final_response)
+                return
+        except Exception as e:
+            print(f"Error in generate_content: {e}")
+
+    print(f"Maximum iterations (20) reached")
+    sys.exit(1)
+
+
+def generate_content(client, messages, verbose):
     response = client.models.generate_content(
         model="gemini-2.5-flash",
         contents=messages,
@@ -31,30 +48,37 @@ def main():
     )
     if response.usage_metadata == None:
         raise RuntimeError("No usage_metadata. API request likely failed.")
-    
-    if args.verbose:
-        print(f"User prompt: {args.user_prompt}")    
+
+    if verbose:   
         print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
         print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
-    #print(response.text)
-    #print(response)
+
+    if response.candidates:
+        for candidate in response.candidates:
+            if candidate.content:
+                messages.append(candidate.content)
     
-    if len(response.function_calls) > 0 :
-        function_responses = []
-        for function_call in response.function_calls:
-            function_call_result = call_function(function_call)
+    if not response.function_calls:
+        #print(f"Response {response.text}")
+        return response.text
 
-            if (function_call_result.parts == []):
-                raise Exception("call_function.parts is empty")
-            
-            if function_call_result.parts[0].function_response == None:
-                raise Exception("Function Response is None")
-            
-            if args.verbose:
-                print(f"-> {function_call_result.parts[0].function_response.response}")
 
-            function_responses.append(function_call_result.parts[0])
-            #print(f"Calling function: {function_call.name}({function_call.args})")
+    function_responses = []
+    for function_call in response.function_calls:
+        function_call_result = call_function(function_call)
+
+        if (function_call_result.parts == []):
+            raise Exception("call_function.parts is empty")
+        
+        if function_call_result.parts[0].function_response == None:
+            raise Exception("Function Response is None")
+        
+        if verbose:
+            print(f"-> {function_call_result.parts[0].function_response.response}")
+
+        function_responses.append(function_call_result.parts[0])
+        #print(f"Calling function: {function_call.name}({function_call.args})")
+    messages.append(types.Content(role="user", parts=function_responses))
 
 if __name__ == "__main__":
     main()
